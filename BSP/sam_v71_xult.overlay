@@ -1,0 +1,34 @@
+/*
+ * Board overlay for Panel_Controller_Primary (PC-P) on ATSAMV71-XULT.
+ * Place in <app>/boards/. Zephyr picks it up automatically if the file name
+ * matches the board (sam_v71_xult.overlay or sam_v71_xult_samv71q21b.overlay).
+ *
+ * CHECK before building:
+ *  - node labels can0 / can1 in the SoC dtsi (atmel samx7x)
+ *  - which MCAN the board dts already enables (the on-board ATA6561 is on MCAN1)
+ *  - pinctrl macro names for MCAN0 in the SAM pinctrl header, and that the
+ *    pins are free on the XULT board
+ */
+
+/ {
+	aliases {
+		can-p = &can1;   /* CAN-P: MCAN1, on-board ATA6561 transceiver   */
+		can-r = &can0;   /* CAN-R: MCAN0, needs an external transceiver */
+	};
+};
+
+&can0 {
+	status = "okay";
+	pinctrl-0 = <&can0_default>;
+	pinctrl-names = "default";
+};
+
+&pinctrl {
+	can0_default: can0_default {
+		group1 {
+			/* MCAN0: CANTX0 / CANRX0. Verify pins and macro names. */
+			pinmux = <PB2A_MCAN0_CANTX0>,
+				 <PB3A_MCAN0_CANRX0>;
+		};
+	};
+};

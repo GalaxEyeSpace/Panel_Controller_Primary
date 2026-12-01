@@ -1,0 +1,48 @@
+# West manifest for Panel_Controller_Primary
+#
+# This repository is the manifest repository of a Zephyr west workspace.
+# Zephyr and the modules needed for the ATSAMV71-XULT (SAM V71 Xplained Ultra)
+# are fetched next to this repository by `west update`.
+#
+# Workspace layout after setup:
+#   zephyrproject/
+#   ├── Panel_Controller_Primary/   <- this repo
+#   ├── zephyr/
+#   └── modules/...
+#
+# Setup:
+#   mkdir zephyrproject && cd zephyrproject
+#   git clone <this-repo-url> Panel_Controller_Primary
+#   west init -l Panel_Controller_Primary
+#   west update
+#   west zephyr-export
+#   pip install -r zephyr/scripts/requirements.txt
+#
+# Build:
+#   west build -b sam_v71_xult/samv71q21b <app-dir>
+
+manifest:
+  version: "0.13"
+
+  self:
+    path: Panel_Controller_Primary
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  defaults:
+    remote: zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      revision: v4.5.0
+      import:
+        # Only fetch the modules needed for the SAM V71 instead of every HAL.
+        name-allowlist:
+          - cmsis       # CMSIS core headers (Cortex-M7)
+          - cmsis_6     # CMSIS 6 core headers
+          - hal_atmel   # Microchip/Atmel SAM HAL (SAMV71 headers)
+          - mbedtls     # crypto/TLS (remove if unused)
+          - mcuboot     # bootloader (remove if unused)
+          - segger      # SEGGER RTT (optional logging backend)

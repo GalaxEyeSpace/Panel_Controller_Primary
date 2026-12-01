@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug SAMV71 (OpenOCD)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "openocd",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/build/zephyr/zephyr.elf",
+      // Zephyr's OpenOCD config for this board (works with the on-board EDBG).
+      "configFiles": [
+        "${workspaceFolder}/../zephyr/boards/atmel/sam/sam_v71_xult/support/openocd.cfg"
+      ],
+      // Edit to match your Zephyr SDK install location/version.
+      "gdbPath": "${env:HOME}/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb",
+      "preLaunchTask": "West Build",
+      "runToEntryPoint": "main",
+      "rtos": "Zephyr"
+    },
+    {
+      "name": "Attach SAMV71 (OpenOCD)",
+      "type": "cortex-debug",
+      "request": "attach",
+      "servertype": "openocd",
+      "cwd": "${workspaceFolder}",
+      "executable": "${workspaceFolder}/build/zephyr/zephyr.elf",
+      "configFiles": [
+        "${workspaceFolder}/../zephyr/boards/atmel/sam/sam_v71_xult/support/openocd.cfg"
+      ],
+      "gdbPath": "${env:HOME}/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb",
+      "rtos": "Zephyr"
+    }
+  ]
+}
