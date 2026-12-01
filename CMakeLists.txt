@@ -5,6 +5,5 @@ set(EXTRA_DTC_OVERLAY_FILE
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(panel_controller_primary)
-set "APP_DIR = %REPO_DIR"
 
 target_sources(app PRIVATE app/src/main.c)

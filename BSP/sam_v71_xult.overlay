@@ -27,8 +27,8 @@
 	can0_default: can0_default {
 		group1 {
 			/* MCAN0: CANTX0 / CANRX0. Verify pins and macro names. */
-			pinmux = <PB2A_MCAN0_CANTX0>,
-				 <PB3A_MCAN0_CANRX0>;
+			pinmux = <PB2A_CAN0_TX>,
+				 <PB3A_CAN0_RX>;
 		};
 	};
 };
