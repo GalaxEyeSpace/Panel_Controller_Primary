@@ -47,6 +47,7 @@ static srv_com_ret_t init_result;
 static net_state_t   nets[SRV_NET_COUNT];
 static tx_state_t    tx[SRV_COM_TX_COUNT];
 static rx_entry_t    rx[SRV_COM_RX_COUNT][SRV_COM_MAX_NODES];
+static uint8_t       tx_data[SRV_COM_TX_COUNT][SRV_COM_MAX_DATA];   /* ABHISHEK: payload set by the application */
 
 /* Threads, defined at the end of this file */
 extern const k_tid_t srv_com_rx_tid;
@@ -282,6 +283,8 @@ static void main_cyclic(void)
         memset(data, 0, tc->len);
         if (tc->pack != NULL) {
             tc->pack(data, tc->len);
+        } else {
+            memcpy(data, tx_data[i], tc->len);  /* ABHISHEK: payload from srv_com_set_tx_data() */
         }
 
         err = drv_canfd_send_nb(srv_com_net_cfg[tc->net].bus[nets[tc->net].tx_bus].ctrl,
@@ -333,6 +336,7 @@ static void store_frame(const drv_canfd_msg_t *m)
 
                 k_mutex_lock(&rx_lock, K_FOREVER);
                 e->has_data       = true;
+                e->rec.count++;                 /* ABHISHEK: new-frame marker */
                 e->rec.rx_time_ms = m->time_ms;
                 e->rec.len        = m->len;
                 memcpy(e->rec.data, m->data, m->len);
@@ -421,4 +425,104 @@ srv_com_ret_t srv_com_get_rx(srv_com_rx_msg_t msg, uint8_t node, srv_com_rx_rec_
     k_mutex_unlock(&rx_lock);
 
     return ret;
+}
+
+/* ---------------------------------------------------------------------- */
+/* ABHISHEK: send, bus status, recover                                     */
+/* ---------------------------------------------------------------------- */
+
+srv_com_ret_t srv_com_send(srv_net_t net, uint32_t id, const uint8_t *data, uint8_t len)
+{
+    drv_canfd_err_t err = DRV_CANFD_ERR_BUSY;
+
+    if (!initialised) {
+        return SRV_COM_ERR_NOT_INIT;
+    }
+
+    if (net >= SRV_NET_COUNT || id > 0x7FFU || !valid_fd_len(len) ||
+        (len > 0U && data == NULL)) {
+        return SRV_COM_ERR_PARAM;
+    }
+
+    if (nets[net].tx_bus == SRV_BUS_COUNT) {
+        return SRV_COM_ERR_STATE;               /* disabled or no working bus */
+    }
+
+    for (int attempt = 0; attempt < 5 && err == DRV_CANFD_ERR_BUSY; attempt++) {
+        err = drv_canfd_send_nb(srv_com_net_cfg[net].bus[nets[net].tx_bus].ctrl,
+                                id, false, data, len);
+        if (err == DRV_CANFD_ERR_BUSY) {
+            k_msleep(1);                        /* all TX buffers busy: wait a moment */
+        }
+    }
+
+    return (err == DRV_CANFD_OK) ? SRV_COM_OK : SRV_COM_ERR_TX;
+}
+
+srv_com_ret_t srv_com_set_tx_data(srv_com_tx_msg_t msg, const uint8_t *data, uint8_t len)
+{
+    if (!initialised) {
+        return SRV_COM_ERR_NOT_INIT;
+    }
+
+    if (msg >= SRV_COM_TX_COUNT || data == NULL || len != srv_com_tx_cfg[msg].len) {
+        return SRV_COM_ERR_PARAM;
+    }
+
+    k_mutex_lock(&tx_lock, K_FOREVER);
+    memcpy(tx_data[msg], data, len);
+    k_mutex_unlock(&tx_lock);
+
+    return SRV_COM_OK;
+}
+
+srv_com_ret_t srv_com_get_bus_status(srv_net_t net, srv_bus_t bus, srv_com_bus_status_t *st)
+{
+    drv_canfd_status_t ds;
+
+    if (!initialised) {
+        return SRV_COM_ERR_NOT_INIT;
+    }
+
+    if (net >= SRV_NET_COUNT || bus >= SRV_BUS_COUNT || st == NULL) {
+        return SRV_COM_ERR_PARAM;
+    }
+
+    if (!srv_com_net_cfg[net].enabled || !srv_com_net_cfg[net].bus[bus].present ||
+        !nets[net].bus_ok[bus]) {
+        return SRV_COM_ERR_STATE;
+    }
+
+    if (drv_canfd_get_status(srv_com_net_cfg[net].bus[bus].ctrl, &ds) != DRV_CANFD_OK) {
+        return SRV_COM_ERR_STATE;
+    }
+
+    st->state          = (uint8_t)ds.state;
+    st->tec            = ds.tec;
+    st->rec            = ds.rec;
+    st->tx_ok          = ds.tx_ok;
+    st->tx_failed      = ds.tx_failed;
+    st->rx_ok          = ds.rx_ok;
+    st->rx_dropped     = ds.rx_dropped;
+    st->bus_off_events = ds.bus_off_events;
+
+    return SRV_COM_OK;
+}
+
+srv_com_ret_t srv_com_recover(srv_net_t net, uint32_t timeout_ms)
+{
+    if (!initialised) {
+        return SRV_COM_ERR_NOT_INIT;
+    }
+
+    if (net >= SRV_NET_COUNT) {
+        return SRV_COM_ERR_PARAM;
+    }
+
+    if (nets[net].tx_bus == SRV_BUS_COUNT) {
+        return SRV_COM_ERR_STATE;
+    }
+
+    return (drv_canfd_recover(srv_com_net_cfg[net].bus[nets[net].tx_bus].ctrl, timeout_ms)
+            == DRV_CANFD_OK) ? SRV_COM_OK : SRV_COM_ERR_TX;
 }

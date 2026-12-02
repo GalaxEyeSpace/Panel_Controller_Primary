@@ -1,0 +1,48 @@
+# Application options of Panel_Controller_Primary
+
+mainmenu "Panel Controller Primary"
+
+config TRM_COUNT
+    int "Number of TRMs on the bus"
+    default 5
+    range 1 8
+    help
+      Node ids 1..TRM_COUNT. The protocol uses one-byte node masks, so the
+      maximum is 8 (28 nodes need 4-byte masks, a protocol change).
+
+config HEALTH_PERIOD_MS
+    int "Period of TRM health, status and heartbeat frames, in ms"
+    default 500
+    range 100 60000
+    help
+      Must be the same on the panel and all TRMs.
+
+config HB_MISS_LIMIT
+    int "Missed heartbeats before a TRM is LOST / the bus is failed"
+    default 3
+    range 1 20
+
+config AUTO_WAKEUP
+    bool "Send the NMT wake-up to every TRM that is still in PRE-OP"
+    default y
+
+config WAKE_MAX_TRIES
+    int "NMT wake-up frames per TRM and PRE-OP episode"
+    default 1
+    range 1 5
+
+config ACK_TIMEOUT_MS
+    int "Time to wait for TRM acks after each config send, in ms"
+    default 30
+    range 5 1000
+
+config AUTO_RETRIES
+    int "Automatic resends (only to TRMs that did not ack) before asking the user"
+    default 2
+    range 0 5
+
+config APP_VERBOSE_HEALTH
+    bool "Print the TRM table every period (else on change or every 5 s)"
+    default n
+
+source "Kconfig.zephyr"

@@ -2,16 +2,26 @@
  * srv_com_cfg.c: Panel Controller configuration, CAN POC Phase 2, PC-P (SAM V71).
  *  - Network A: not connected (disabled)
  *  - Network B: primary bus MCAN1 (CTRL_1), redundant bus MCAN0 (CTRL_0)
- * CAN IDs are placeholders until the Network B message ID table is final.
+ *
+ * CAN IDs and payload layouts come from Common/proto.h (shared with the TRM
+ * firmware). Placeholder IDs of the base version were replaced by the tested
+ * protocol: heartbeat 0x700, health 0x180, status 0x280, ack 0x100,
+ * button 0x120, MASTER_STATUS 0x140.
  */
 
 #include <stddef.h>
 
 #include "srv_com_cfg.h"
+#include "proto.h"
 
-/* Accept all standard IDs until the ID table is final */
+/* Frames from the TRMs: CFG_ACK, BTN_EVENT, TRM_HEALTH, TRM_STATUS, TRM_HEARTBEAT.
+ * Each filter accepts 16 consecutive IDs (mask 0x7F0). */
 static const srv_com_rx_filter_t netb_filters[] = {
-    { .id = 0x000U, .mask = 0x000U },
+    { .id = ID_CFG_ACK_BASE,    .mask = 0x7F0U },
+    { .id = ID_BTN_BASE,        .mask = 0x7F0U },
+    { .id = ID_TRM_HEALTH_BASE, .mask = 0x7F0U },
+    { .id = ID_TRM_STATUS_BASE, .mask = 0x7F0U },
+    { .id = ID_TRM_HB_BASE,     .mask = 0x7F0U },
 };
 
 const srv_com_net_cfg_t srv_com_net_cfg[SRV_NET_COUNT] = {
@@ -31,37 +41,23 @@ const srv_com_net_cfg_t srv_com_net_cfg[SRV_NET_COUNT] = {
             [SRV_BUS_REDUNDANT] = { .present = true, .ctrl = DRV_CANFD_CTRL_0 },
         },
         .rx_filters      = netb_filters,
-        .rx_filter_count = 1U,
+        .rx_filter_count = sizeof(netb_filters) / sizeof(netb_filters[0]),
     },
 };
-
-/* PC heartbeat payload: bytes 0..3 = alive counter, rest 0 (POC layout) */
-static void pack_pc_heartbeat(uint8_t *data, uint8_t len)
-{
-    static uint32_t counter;
-
-    (void)len;
-    counter++;
-    data[0] = (uint8_t)(counter);
-    data[1] = (uint8_t)(counter >> 8);
-    data[2] = (uint8_t)(counter >> 16);
-    data[3] = (uint8_t)(counter >> 24);
-}
 
 const srv_com_tx_cfg_t srv_com_tx_cfg[SRV_COM_TX_COUNT] = {
-    [SRV_COM_TX_PC_HEARTBEAT] = {
-        .net = SRV_NET_B, .id = 0x100U, .len = 8U,
-        .period_ms = 500U, .offset_ms = 0U, .pack = pack_pc_heartbeat,
-    },
-    [SRV_COM_TX_TRM_WAKEUP] = {
-        .net = SRV_NET_B, .id = 0x050U, .len = 8U,
-        .period_ms = 0U, .offset_ms = 10U, .pack = NULL,   /* once, after the first heartbeat */
+    [SRV_COM_TX_MASTER_STATUS] = {
+        .net = SRV_NET_B, .id = ID_MASTER_STATUS, .len = STATUS_LEN,
+        .period_ms = CONFIG_HEALTH_PERIOD_MS, .offset_ms = CONFIG_HEALTH_PERIOD_MS,
+        .pack = NULL,           /* payload set by the application: srv_com_set_tx_data() */
     },
 };
 
-/* TRM n (1..28) sends on id_base + n */
+/* TRM n (1..MAX_TRM) sends on id_base + n; index 0 is unused */
 const srv_com_rx_cfg_t srv_com_rx_cfg[SRV_COM_RX_COUNT] = {
-    [SRV_COM_RX_TRM_HEARTBEAT] = { .net = SRV_NET_B, .id_base = 0x700U, .node_count = 29U },
-    [SRV_COM_RX_TRM_STATUS]    = { .net = SRV_NET_B, .id_base = 0x180U, .node_count = 29U },
-    [SRV_COM_RX_TRM_HEALTH]    = { .net = SRV_NET_B, .id_base = 0x280U, .node_count = 29U },
+    [SRV_COM_RX_TRM_HEARTBEAT] = { .net = SRV_NET_B, .id_base = ID_TRM_HB_BASE,     .node_count = MAX_TRM + 1U },
+    [SRV_COM_RX_TRM_STATUS]    = { .net = SRV_NET_B, .id_base = ID_TRM_STATUS_BASE, .node_count = MAX_TRM + 1U },
+    [SRV_COM_RX_TRM_HEALTH]    = { .net = SRV_NET_B, .id_base = ID_TRM_HEALTH_BASE, .node_count = MAX_TRM + 1U },
+    [SRV_COM_RX_TRM_CFG_ACK]   = { .net = SRV_NET_B, .id_base = ID_CFG_ACK_BASE,    .node_count = MAX_TRM + 1U },
+    [SRV_COM_RX_TRM_BTN]       = { .net = SRV_NET_B, .id_base = ID_BTN_BASE,        .node_count = MAX_TRM + 1U },
 };

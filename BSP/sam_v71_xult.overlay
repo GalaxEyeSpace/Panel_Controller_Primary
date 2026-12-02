@@ -1,19 +1,23 @@
 /*
  * Board overlay for Panel_Controller_Primary (PC-P) on ATSAMV71-XULT.
- * Place in <app>/boards/. Zephyr picks it up automatically if the file name
- * matches the board (sam_v71_xult.overlay or sam_v71_xult_samv71q21b.overlay).
  *
- * CHECK before building:
- *  - node labels can0 / can1 in the SoC dtsi (atmel samx7x)
- *  - which MCAN the board dts already enables (the on-board ATA6561 is on MCAN1)
- *  - pinctrl macro names for MCAN0 in the SAM pinctrl header, and that the
- *    pins are free on the XULT board
+ *  CAN-P (primary)   : MCAN1, on-board ATA6561 transceiver
+ *  CAN-R (redundant) : MCAN0, needs an external transceiver on PB2 / PB3
+ *
+ * The driver (drv_canfd) finds its controllers through the aliases
+ * canfd-ctrl0 / canfd-ctrl1 / canfd-ctrl2. Which controller is the primary
+ * or the redundant bus is decided in Services/srv_com/srv_com_cfg.c.
+ *
+ * If MCAN0 gives a devicetree or pin error, remove the canfd-ctrl0 alias and
+ * the &can0 / &pinctrl blocks: srv_com then runs on CAN-P only (DEGRADED).
  */
 
 / {
 	aliases {
-		can-p = &can1;   /* CAN-P: MCAN1, on-board ATA6561 transceiver   */
-		can-r = &can0;   /* CAN-R: MCAN0, needs an external transceiver */
+		canfd-ctrl0 = &can0;
+		canfd-ctrl1 = &can1;
+		can-p = &can1;
+		can-r = &can0;
 	};
 };
 
@@ -26,7 +30,6 @@
 &pinctrl {
 	can0_default: can0_default {
 		group1 {
-			/* MCAN0: CANTX0 / CANRX0. Verify pins and macro names. */
 			pinmux = <PB2A_CAN0_TX>,
 				 <PB3A_CAN0_RX>;
 		};

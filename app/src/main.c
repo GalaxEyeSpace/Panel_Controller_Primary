@@ -1,39 +1,22 @@
 /*
- * Panel_Controller_Primary - starter application
- * Board: ATSAMV71-XULT (SAM V71 Xplained Ultra)
+ * Panel_Controller_Primary: panel controller (master) on ATSAMV71-XULT.
  *
- * Blinks LED0 and prints a message on the EDBG virtual COM port (115200 8N1).
+ *   Drivers/drv_canfd        CAN FD controllers
+ *   Services/srv_com         network B (payload bus): RX store, periodic TX, send
+ *   app/src/app_sm           state machine: INIT -> START -> RUN (or ERROR)
+ *   app/src/trm_mgr          TRM table (heartbeat, status, 16 byte health)
+ *   app/src/link_mon         link supervision, bus failure, MASTER_STATUS
+ *   app/src/nmt_ctl          NMT wake-up of the TRMs
+ *   app/src/cfg_push         beam config send, acks, retries
+ *   app/src/ui_dash          printing (table and events)
+ *   app/src/btn              master button (sw0)
  */
 
-#include <zephyr/kernel.h>
-#include <zephyr/drivers/gpio.h>
-#include <zephyr/sys/printk.h>
-
-#define BLINK_PERIOD_MS 500
-
-static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
+#include "app_sm.h"
 
 int main(void)
 {
-	uint32_t count = 0;
+    app_sm_run();
 
-	if (!gpio_is_ready_dt(&led)) {
-		printk("LED device not ready\n");
-		return 0;
-	}
-
-	if (gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE) < 0) {
-		printk("Failed to configure LED\n");
-		return 0;
-	}
-
-	printk("Panel_Controller_Primary started on %s\n", CONFIG_BOARD_TARGET);
-
-	while (1) {
-		gpio_pin_toggle_dt(&led);
-		printk("blink %u\n", count++);
-		k_msleep(BLINK_PERIOD_MS);
-	}
-
-	return 0;
+    return 0;
 }
